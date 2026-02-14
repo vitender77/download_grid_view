@@ -1,0 +1,135 @@
+ public void downloadfile()
+        {
+            HttpContext curContext = HttpContext.Current;
+            using (XLWorkbook wb = new XLWorkbook())
+            {
+                foreach (DataTable dt in ds.Tables)
+                {
+                    var ws = wb.Worksheets.Add(dt);
+                    ws.Tables.FirstOrDefault().ShowAutoFilter = false;
+
+                    int MaxCol = dt.Columns.Count;
+
+                    if (applyBGColor)
+                    {
+                        var range = ws.Range(ws.FirstCellUsed(), ws.LastCellUsed());
+
+                        var col = range.ColumnCount();
+                        var firstHeadRow = 0;
+                        foreach (var item in range.Rows())
+                        {
+
+                            if (firstHeadRow != 0)
+                            {
+                                for (var y = 1; y <= col; y++)
+                                {
+                                    string[] txt = item.Cell(y).Value.ToString().Split('Œ');
+                                    item.Cell(y).Value = txt[0].ToString();
+                                    if (txt.Count() > 1)
+                                    {
+                                        if (txt.Length == 2)
+                                            item.Cell(y).Style.Fill.BackgroundColor = XLColor.FromHtml(txt[1]);
+                                        else if (txt.Length == 3)
+                                        {
+                                            item.Cell(y).Style.Fill.BackgroundColor = XLColor.FromHtml(txt[1]);
+                                            item.Cell(y).Style.Font.FontColor = XLColor.FromHtml(txt[2]);
+                                        }
+                                    }
+                                }
+                            }
+                            firstHeadRow++;
+                        }
+                    }
+                    string LastAlpa;
+                    if (MergeRowforColumn > 0)
+                    { 
+                        var row_ = ws.Tables.FirstOrDefault().HeadersRow().InsertRowsBelow(MergeRowforColumn);
+                        for (int ColNum = 0; ColNum < MaxCol; ColNum++)
+                        {
+                            var cols = dt.Columns[ColNum].ColumnName.Split('~');
+                            LastAlpa = Common.GetAlpaBet[ColNum + 1];
+                            if (cols.Count() > 1)
+                            {
+                                int LastIndexForMerge = ColNum;
+                                for (int j = 0; j < cols.Count(); j++)
+                                {
+                                    if (!string.IsNullOrWhiteSpace(cols[j]))
+                                    {
+                                        var nRow = ws.Range(LastAlpa + (1 + j) + ":" + LastAlpa + (1 + j));
+                                        ws.Cell(LastAlpa + (1 + j)).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+                                        for (int k = ColNum; k > 0; k--)
+                                        {
+                                            if (ws.Cell(Common.GetAlpaBet[k] + 1).Value.ToString().Replace(" ", "") == cols[(j == 0 ? 1 : j) - 1].Replace(" ", ""))
+                                            {
+                                                LastIndexForMerge = k;
+                                                break;
+                                            }
+                                        }
+                                        for (int lastColIndex = ColNum; lastColIndex > 0 && lastColIndex >= LastIndexForMerge; lastColIndex--)
+                                        {
+                                            if (ws.Cell(Common.GetAlpaBet[lastColIndex] + (1 + j)).Value.ToString().Replace(" ", "") == cols[j].Replace(" ", ""))
+                                            {
+                                                var MergeCell = ws.Range(Common.GetAlpaBet[lastColIndex] + (1 + j) + ":" + LastAlpa + (1 + j));
+                                                MergeCell.Merge().Style.Font.SetBold(); 
+                                                MergeCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                                            }
+                                        }
+                                        ws.Cell(LastAlpa + (1 + j)).Value = cols[j];
+                                        ws.Cell(LastAlpa + (1 + j)).Style.Font.SetBold();
+                                        ws.Cell(LastAlpa + (1 + j)).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                var nRow = ws.Range(LastAlpa + (1) + ":" + LastAlpa + (1 + MergeRowforColumn));
+                                nRow.Merge().Style.Font.SetBold().Alignment.Vertical = XLAlignmentVerticalValues.Center;
+                                nRow.Style.Font.SetBold().Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                                ws.Cell(LastAlpa + (1)).Value = dt.Columns[ColNum].ColumnName.Replace("~", "");
+                            }
+                        }
+                    }
+
+                    LastAlpa = Common.GetAlpaBet[MaxCol];
+
+                    var row = ws.Tables.FirstOrDefault().InsertRowsAbove(4);
+                    var FirstRow = ws.Range("A1:" + LastAlpa + "1");
+                    FirstRow.Merge().Style.Font.SetBold().Font.FontSize = 16;
+                    ws.Cell("A1").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    ws.Cell("A1").Value = Header1;
+
+                    var IIndRow = ws.Range("A2:" + LastAlpa + "3");
+                    IIndRow.Merge().Style.Font.FontSize = 11;
+                    ws.Cell("A2").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    ws.Cell("A2").Value = Header2;
+
+                    var IIIrdRow = ws.Range("A4:" + LastAlpa + "4");
+                    IIIrdRow.Merge().Style.Font.SetBold().Font.FontSize = 11;
+                    ws.Cell("A4").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    ws.Cell("A4").Value = Header3;
+
+                    wb.Style.Alignment.SetWrapText(true);
+                    wb.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    wb.Style.Font.Bold = true;
+
+                }
+                if (IsSaveLocalDrive)
+                    wb.SaveAs(curContext.Server.MapPath("~/resource/files/" + fileName));
+                else
+                {
+                    curContext.Response.Clear();
+                    curContext.Response.Charset = "";
+                    curContext.Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                    curContext.Response.AddHeader("content-disposition", "attachment;filename=" + fileName);
+
+                    using (MemoryStream MyMemoryStream = new MemoryStream())
+                    {
+                        wb.SaveAs(MyMemoryStream);
+                        MyMemoryStream.WriteTo(curContext.Response.OutputStream);
+                        curContext.Response.Flush();
+                        curContext.Response.End();
+                    }
+                }
+            }
+        }
